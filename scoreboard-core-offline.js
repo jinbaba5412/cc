@@ -11,6 +11,11 @@
 
 'use strict';
 
+function esc(str) {
+  if (typeof str !== 'string') return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
 /* ── Connection config ── */
 const CRICCAST_KEY  = 'criccast_state';
 const SSE_URL       = '/api/events';   /* Server-Sent Events endpoint (primary)  */
@@ -227,15 +232,15 @@ function logoElBar(team) {
   // Captain/player portrait (scoreboard-only) — shown as head-above-bar portrait
   const cp = team.captainPhoto;
   if (cp && (cp.type === 'image' || cp.type === 'url') && cp.value) {
-    return `<img class="cc-logo-bar-img is-captain" src="${cp.value}" alt="${team.name}" loading="eager">`;
+    return `<img class="cc-logo-bar-img is-captain" src="${esc(cp.value)}" alt="${esc(team.name)}" loading="eager">`;
   }
   // Regular team logo badge
   const logo = team.logo;
   if (logo && (logo.type === 'img' || logo.type === 'image' || logo.type === 'url') && logo.value) {
-    return `<img class="cc-logo-bar-img" src="${logo.value}" alt="${team.name}" loading="eager">`;
+    return `<img class="cc-logo-bar-img" src="${esc(logo.value)}" alt="${esc(team.name)}" loading="eager">`;
   }
   const emoji = (logo && logo.type === 'emoji' && logo.value) ? logo.value : '🏏';
-  return `<span class="cc-logo-emoji">${emoji}</span>`;
+  return `<span class="cc-logo-emoji">${esc(emoji)}</span>`;
 }
 
 /**
@@ -247,11 +252,11 @@ function logoEl(team, size) {
   size = size || 40;
 
   if (logo && (logo.type === 'img' || logo.type === 'image' || logo.type === 'url') && logo.value) {
-    return `<img class="cc-logo-inline" src="${logo.value}" alt="${team.name}" loading="eager"
+    return `<img class="cc-logo-inline" src="${esc(logo.value)}" alt="${esc(team.name)}" loading="eager"
             style="width:${size}px;height:${size}px;object-fit:contain;border-radius:6px;">`;
   }
   const emoji = (logo && logo.type === 'emoji' && logo.value) ? logo.value : '🏏';
-  return `<span style="font-size:${Math.round(size * 0.65)}px;line-height:1;">${emoji}</span>`;
+  return `<span style="font-size:${Math.round(size * 0.65)}px;line-height:1;">${esc(emoji)}</span>`;
 }
 
 window.logoEl    = logoEl;
@@ -317,13 +322,13 @@ function renderInningsCard(matchData, teamsData) {
   let batRows = '';
   for (const [name, s] of batEntries) {
     const isStriker = currentBatters.includes(name);
-    const sr = s.balls > 0 ? ((s.runs / s.balls) * 100).toFixed(1) : '—';
+    const sr = s.balls > 0 ? ((s.runs / s.balls) * 100).toFixed(1) : '0.0';
     const statusBadge = s.out
-      ? `<span class="out-label">${s.how || 'out'}</span>`
+      ? `<span class="out-label">${esc(s.how || 'out')}</span>`
       : (s.retired ? `<span class="out-label" style="color:#c4b5fd;">ret not out</span>` : '');
     const strikerBat = '';  // bat icon only on scoreboard bar, not in INN overlay
     batRows += `<tr>
-      <td class="batter-name cc-bat-name">${strikerBat}${name}${!s.out && !s.retired ? '<span class="not-out" style="color:rgba(255,255,255,0.5);">*</span>' : ''}${statusBadge}</td>
+      <td class="batter-name cc-bat-name">${strikerBat}${esc(name)}${!s.out && !s.retired ? '<span class="not-out" style="color:rgba(255,255,255,0.5);">*</span>' : ''}${statusBadge}</td>
       <td class="ic-runs cc-runs">${s.runs}</td>
       <td class="ic-balls cc-balls">${s.balls}</td>
       <td class="ic-4 cc-4s">${s.fours}</td>
@@ -336,9 +341,9 @@ function renderInningsCard(matchData, teamsData) {
   bowlEntries.sort((a, b) => b[1].wickets - a[1].wickets || a[1].runs - b[1].runs);
   let bowlRows = '';
   for (const [name, s] of bowlEntries) {
-    const eco = s.balls > 0 ? (s.runs / (s.balls / 6)).toFixed(2) : '—';
+    const eco = s.balls > 0 ? (s.runs / (s.balls / 6)).toFixed(2) : '0.00';
     bowlRows += `<tr>
-      <td class="batter-name">${name}</td>
+      <td class="batter-name">${esc(name)}</td>
       <td class="cc-balls">${Math.floor(s.balls/6)}.${s.balls%6}</td>
       <td>${s.runs}</td>
       <td style="color:#fca5a5;font-weight:900;">${s.wickets}</td>
@@ -360,14 +365,14 @@ function renderInningsCard(matchData, teamsData) {
       <div style="display:flex;align-items:center;gap:14px;padding:4px 16px 10px;">
         ${logoHtml}
         <div>
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;color:#fff;line-height:1;">${(batTeam?.name||'—').toUpperCase()}</div>
-          <div style="font-size:11px;color:rgba(255,255,255,0.5);font-weight:700;">vs ${(bowlTeam?.name||'—').toUpperCase()}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;color:#fff;line-height:1;">${esc(batTeam?.name||'—').toUpperCase()}</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.5);font-weight:700;">vs ${esc(bowlTeam?.name||'—').toUpperCase()}</div>
         </div>
       </div>
     </div>
     <div style="display:flex;gap:0;max-height:58vh;">
       <div style="flex:1;overflow-y:auto;border-right:1px solid rgba(255,255,255,0.06);">
-        <div class="ic-section-title" style="position:sticky;top:0;background:#0a0f1e;">🏏 BATTING — ${(batTeam?.name||'').toUpperCase()}</div>
+        <div class="ic-section-title" style="position:sticky;top:0;background:#0a0f1e;">🏏 BATTING — ${esc(batTeam?.name||'').toUpperCase()}</div>
         <table class="ic-table cc-table">
           <thead><tr><th>BATTER</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
           <tbody>${batRows || '<tr><td colspan="6" style="text-align:center;opacity:.4;padding:20px;">No data yet</td></tr>'}</tbody>
@@ -377,7 +382,7 @@ function renderInningsCard(matchData, teamsData) {
         </div>
       </div>
       <div style="flex:1;overflow-y:auto;">
-        <div class="ic-section-title" style="position:sticky;top:0;background:#0a0f1e;">⚡ BOWLING — ${(bowlTeam?.name||'').toUpperCase()}</div>
+        <div class="ic-section-title" style="position:sticky;top:0;background:#0a0f1e;">⚡ BOWLING — ${esc(bowlTeam?.name||'').toUpperCase()}</div>
         <table class="ic-table cc-table">
           <thead><tr><th>BOWLER</th><th>O</th><th>R</th><th>W</th><th>ECO</th></tr></thead>
           <tbody>${bowlRows || '<tr><td colspan="5" style="text-align:center;opacity:.4;padding:20px;">No data yet</td></tr>'}</tbody>
@@ -403,7 +408,7 @@ function renderMatchSummary(matchData, teamsData) {
       const sr = bs.balls > 0 ? ((bs.runs/bs.balls)*100).toFixed(1) : '0.0';
       return `<div class="ms-player-row" style="padding:5px 0;">
         <div style="flex:1;min-width:0;">
-          <span class="ms-player-name" style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${bn}${!bs.out?'<span class="status">*</span>':''}</span>
+          <span class="ms-player-name" style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(bn)}${!bs.out?'<span class="status">*</span>':''}</span>
           <span style="font-size:11px;color:rgba(255,255,255,0.4);">SR: ${sr} &nbsp;4s: ${bs.fours||0} &nbsp;6s: ${bs.sixes||0}</span>
         </div>
         <span class="ms-player-stat" style="margin-left:8px;"><span class="main" style="font-size:18px;">${bs.runs}</span><span class="balls" style="font-size:12px;"> (${bs.balls})</span></span>
@@ -412,14 +417,15 @@ function renderMatchSummary(matchData, teamsData) {
     // Top 4 bowlers by wickets then economy
     const bowlEntries = Object.entries(bowlStats||{}).filter(e=>e[1].balls>0).sort((a,b)=>{
       if (b[1].wickets !== a[1].wickets) return b[1].wickets - a[1].wickets;
-      const ecoA = a[1].runs/(a[1].balls/6); const ecoB = b[1].runs/(b[1].balls/6);
+      const ecoA = (a[1].balls > 0) ? a[1].runs/(a[1].balls/6) : 0;
+      const ecoB = (b[1].balls > 0) ? b[1].runs/(b[1].balls/6) : 0;
       return ecoA - ecoB;
     }).slice(0,4);
     let bowlHtml = bowlEntries.map(([bn,bs]) => {
       const eco = bs.balls > 0 ? (bs.runs/(bs.balls/6)).toFixed(1) : '0.0';
       return `<div class="ms-bowl-row" style="padding:5px 0;">
         <div style="flex:1;min-width:0;">
-          <span class="ms-bowl-name" style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${bn}</span>
+          <span class="ms-bowl-name" style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(bn)}</span>
           <span style="font-size:11px;color:rgba(255,255,255,0.4);">Eco: ${eco} &nbsp;${Math.floor(bs.balls/6)}.${bs.balls%6} ov</span>
         </div>
         <span class="ms-bowl-fig" style="margin-left:8px;"><span class="w" style="font-size:18px;">${bs.wickets}</span>/<span class="r" style="font-size:14px;">${bs.runs}</span></span>
@@ -428,7 +434,7 @@ function renderMatchSummary(matchData, teamsData) {
     return `<div class="ms-innings">
       <div class="ms-inn-header">
         ${logoHtml}
-        <div><div class="ms-inn-team">${(batTeam?.name||'—').toUpperCase()}</div>
+        <div><div class="ms-inn-team">${esc(batTeam?.name||'—').toUpperCase()}</div>
           <div class="ms-inn-label">${innLabel}</div></div>
         <div class="ms-inn-score">
           <div class="runs">${runs}/${wickets}</div>
@@ -437,11 +443,11 @@ function renderMatchSummary(matchData, teamsData) {
       </div>
       <div style="display:flex;gap:0;">
         <div style="flex:1;border-right:1px solid rgba(255,255,255,0.06);padding-right:12px;">
-          <div class="ms-section-label">🏏 ${(batTeam?.name||'BATTING').toUpperCase()}</div>
+          <div class="ms-section-label">🏏 ${esc(batTeam?.name||'BATTING').toUpperCase()}</div>
           ${batHtml || '<div style="font-size:12px;color:rgba(255,255,255,0.3);padding:8px 0;">No data</div>'}
         </div>
         <div style="flex:1;padding-left:12px;">
-          <div class="ms-section-label">⚡ ${(bowlTeam?.name||'BOWLING').toUpperCase()}</div>
+          <div class="ms-section-label">⚡ ${esc(bowlTeam?.name||'BOWLING').toUpperCase()}</div>
           ${bowlHtml || '<div style="font-size:12px;color:rgba(255,255,255,0.3);padding:8px 0;">No data</div>'}
         </div>
       </div>
@@ -467,13 +473,13 @@ function renderMatchSummary(matchData, teamsData) {
   const resultEl = document.getElementById('ms-result');
   if (resultEl) {
     if (matchData.isFinished && matchData.winner) {
-      resultEl.textContent = `${matchData.winner.toUpperCase()} — ${(matchData.winDesc||'').toUpperCase()}`;
+      resultEl.textContent = `${esc(matchData.winner).toUpperCase()} — ${esc(matchData.winDesc||'').toUpperCase()}`;
       resultEl.className = 'ms-result-banner' +
         (matchData.winner === 'MATCH TIED' ? ' tied' :
          matchData.winner === (inn2Bat?.name||'') ? ' win-bat' : '');
     } else {
       resultEl.textContent = matchData.inning === 2
-        ? `${inn2Bat ? inn2Bat.name.toUpperCase() : ''} NEED ${Math.max(0,(matchData.target||0)-(matchData.runs||0))} RUNS`
+        ? `${inn2Bat ? esc(inn2Bat.name).toUpperCase() : ''} NEED ${Math.max(0,(matchData.target||0)-(matchData.runs||0))} RUNS`
         : 'MATCH IN PROGRESS';
       resultEl.className = 'ms-result-banner';
     }
@@ -505,8 +511,8 @@ function renderTeamSheet(matchData, teamsData, mode) {
   const rows = players.map((p, i) =>
     `<div style="display:grid;grid-template-columns:28px 1fr 72px;align-items:center;padding:7px 14px;border-bottom:1px solid rgba(255,255,255,0.04);">
       <span style="color:rgba(255,255,255,0.3);font-size:13px;font-weight:700;">${i+1}</span>
-      <span style="font-size:15px;font-weight:900;text-transform:uppercase;color:#fff;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name||'—'}</span>
-      <span><span class="role-chip ${rnMap[p.role]||''}" style="font-size:11px;padding:2px 7px;">${rlMap[p.role]||p.role||''}</span></span>
+      <span style="font-size:15px;font-weight:900;text-transform:uppercase;color:#fff;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name||'—')}</span>
+      <span><span class="role-chip ${rnMap[p.role]||''}" style="font-size:11px;padding:2px 7px;">${esc(rlMap[p.role]||p.role||'')}</span></span>
     </div>`
   ).join('') || `<div style="padding:16px;text-align:center;opacity:.4;font-size:14px;">No players listed</div>`;
 
@@ -521,7 +527,7 @@ function renderTeamSheet(matchData, teamsData, mode) {
     <div style="background:linear-gradient(135deg,${accentColor} 0%,rgba(0,0,0,0.6) 100%);padding:12px 16px;display:flex;align-items:center;gap:12px;">
       <div style="width:64px;height:64px;border-radius:8px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0;">${logoEl(activeTeam,56)}</div>
       <div style="flex:1;min-width:0;">
-        <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;color:#fff;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${activeTeam.name.toUpperCase()}</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;color:#fff;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(activeTeam.name).toUpperCase()}</div>
         <div style="font-size:11px;color:rgba(255,255,255,0.55);font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-top:2px;">${sideLabel} — SQUAD</div>
       </div>
       <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:rgba(255,255,255,0.2);letter-spacing:2px;">${players.length}</div>
