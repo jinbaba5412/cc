@@ -1316,8 +1316,8 @@ function logoHtmlForCard(t) {
   if (!t || !t.logo) return '🏏';
   const l = t.logo;
   if (l.type === 'image' || l.type === 'url')
-    return `<img src="${l.value}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'">`;
-  return `<span style="font-size:22px;">${l.value||'🏏'}</span>`;
+    return `<img src="${esc(l.value)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'">`;
+  return `<span style="font-size:22px;">${esc(l.value||'🏏')}</span>`;
 }
 
 function logoElBar(team) {
@@ -1325,15 +1325,15 @@ function logoElBar(team) {
   // Captain/player portrait takes priority if set (scoreboard only — overlays skip captainPhoto)
   const cp = team.captainPhoto;
   if (cp && (cp.type === 'image' || cp.type === 'url') && cp.value) {
-    return `<div class="cc-logo-popper is-captain"><img src="${cp.value}" alt="${team.name}" loading="lazy"></div>`;
+    return `<div class="cc-logo-popper is-captain"><img src="${esc(cp.value)}" alt="${esc(team.name)}" loading="lazy"></div>`;
   }
   // Fall back to team logo
   const l = team.logo;
   if (!l) return '<span class="cc-logo-emoji">🏏</span>';
   if (l.type === 'image' || l.type === 'img' || l.type === 'url') {
-    return `<div class="cc-logo-popper"><img src="${l.value}" alt="${team.name}" loading="lazy"></div>`;
+    return `<div class="cc-logo-popper"><img src="${esc(l.value)}" alt="${esc(team.name)}" loading="lazy"></div>`;
   }
-  return `<span class="cc-logo-emoji">${l.value||'🏏'}</span>`;
+  return `<span class="cc-logo-emoji">${esc(l.value||'🏏')}</span>`;
 }
 
 /* ══════════════════════════════════════════════════════
@@ -1490,7 +1490,10 @@ function goScreen(name) {
   if (name === 'live')  renderLive();
   if (name === 'records') loadRecordsScreen();
 }
-function esc(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function esc(str) {
+  if (typeof str !== 'string') return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 function showErr(id,show) { document.getElementById(id).classList.toggle('show',show); }
 
 /* ══════════════════════════════════════════════════════
@@ -1879,14 +1882,14 @@ window.renderLive = function() {
     for(const[name,s] of Object.entries(stats||{})){
       const outStyle = s.out ? 'style="color:rgba(255,255,255,0.38);"' : '';
       const notOut = s.out ? '' : "<span style='color:var(--gold)'>*</span>";
-      h+=`<tr><td ${outStyle}>${name}${notOut}</td><td>${s.runs}</td><td>${s.balls}</td><td>${s.fours||0}</td><td>${s.sixes||0}</td><td>${s.balls>0?((s.runs/s.balls)*100).toFixed(1):'0.0'}</td></tr>`;
+      h+=`<tr><td ${outStyle}>${esc(name)}${notOut}</td><td>${s.runs}</td><td>${s.balls}</td><td>${s.fours||0}</td><td>${s.sixes||0}</td><td>${s.balls>0?((s.runs/s.balls)*100).toFixed(1):'0.0'}</td></tr>`;
     }
     return h;
   }
   function _makeBowlHtml(stats) {
     let h='';
     for(const[name,s] of Object.entries(stats||{}))
-      h+=`<tr><td>${name}</td><td>${Math.floor(s.balls/6)+'.'+s.balls%6}</td><td>${s.runs}</td><td>${s.wickets}</td><td>${s.balls>0?(s.runs/(s.balls/6)).toFixed(1):'0.0'}</td></tr>`;
+      h+=`<tr><td>${esc(name)}</td><td>${Math.floor(s.balls/6)+'.'+s.balls%6}</td><td>${s.runs}</td><td>${s.wickets}</td><td>${s.balls>0?(s.runs/(s.balls/6)).toFixed(1):'0.0'}</td></tr>`;
     return h;
   }
   const _tabInn2Btn = document.getElementById('stats-tab-inn2');
@@ -2002,11 +2005,11 @@ function populateSetupSelectsFromTeams() { populateSetupScreen(); }
 
 /* ── Superball mode (doubles runs for 1 ball) ── */
 function toggleSuperball() {
-  window.match.superbállMode = !window.match.superbállMode;
+  window.match.superballMode = !window.match.superballMode;
   const tog = document.getElementById('superball-toggle');
   const txt = document.getElementById('sb-status-text');
-  if (tog) tog.classList.toggle('active', window.match.superbállMode);
-  if (txt) txt.textContent = window.match.superbállMode ? 'ON' : 'OFF';
+  if (tog) tog.classList.toggle('active', window.match.superballMode);
+  if (txt) txt.textContent = window.match.superballMode ? 'ON' : 'OFF';
 }
 
 /* ── Retire batsman (not out) ── */
@@ -2093,7 +2096,7 @@ function renderExtras() {
           `<div style="background:rgba(220,38,38,0.15);border:1px solid rgba(220,38,38,0.3);border-radius:6px;padding:5px 10px;font-size:14px;">
             <span style="color:#fca5a5;font-weight:900;">${f.runs}/${f.wickets}</span>
             <span style="color:var(--muted);margin:0 4px;">·</span>
-            <span style="color:#fff;">${f.batsman}</span>
+            <span style="color:#fff;">${esc(f.batsman)}</span>
             <span style="color:var(--muted);margin-left:4px;">(${f.over} ov)</span>
           </div>`
         ).join('');
@@ -2106,8 +2109,8 @@ function renderExtras() {
   // Superball toggle UI sync
   const tog = document.getElementById('superball-toggle');
   const txt = document.getElementById('sb-status-text');
-  if (tog) tog.classList.toggle('active', !!window.match.superbállMode);
-  if (txt) txt.textContent = window.match.superbállMode ? 'ON' : 'OFF';
+  if (tog) tog.classList.toggle('active', !!window.match.superballMode);
+  if (txt) txt.textContent = window.match.superballMode ? 'ON' : 'OFF';
 }
 
 function checkWinCondition() {
@@ -2169,9 +2172,9 @@ function addBall(runs,type) {
   _cooldownButtons(280);
   saveState();
   // Superball mode: doubles the runs scored on this ball
-  const isSuperball = !!window.match.superbállMode;
+  const isSuperball = !!window.match.superballMode;
   const actualRuns  = isSuperball ? runs * 2 : runs;
-  if (isSuperball) { window.match.superbállMode = false; } // auto-off after 1 ball
+  if (isSuperball) { window.match.superballMode = false; } // auto-off after 1 ball
 
   window.match.runs+=actualRuns; window.match.balls++;
   window.match.p1.runs+=actualRuns; window.match.p1.balls++;
@@ -2260,8 +2263,8 @@ function handleWicket() {
   openDismissalModal();
 }
 function _applyWicket(dismissType, fielder, isWK) {
-  const isSuperball = !!window.match.superbállMode;
-  if(isSuperball){ window.match.superbállMode=false; window.match.runs=Math.max(0,window.match.runs-5); }
+  const isSuperball = !!window.match.superballMode;
+  if(isSuperball){ window.match.superballMode=false; window.match.runs=Math.max(0,window.match.runs-5); }
   recordFow(window.match.p1.name);
   window.match.wickets++; window.match.balls++;
   window.match.p1.balls++; window.match.batsmanStats[window.match.p1.name].balls++;
@@ -2429,8 +2432,8 @@ function handleWicketWithRuns(extraRuns) {
   if(window.match.isFinished)return;
   _cooldownButtons(500);
   saveState();
-  const isSuperball = !!window.match.superbállMode;
-  if(isSuperball){ window.match.superbállMode=false; window.match.runs=Math.max(0,window.match.runs-5); }
+  const isSuperball = !!window.match.superballMode;
+  if(isSuperball){ window.match.superballMode=false; window.match.runs=Math.max(0,window.match.runs-5); }
   recordFow(window.match.p1.name);
   window.match.wickets++;
   window.match.balls++;
@@ -2460,7 +2463,18 @@ function handleWicketWithRuns(extraRuns) {
   if(window.match.balls%6===0){endOver(true);}else{openBatsmanModal('p1',null,'Select New Batsman');}
 }
 
-function endOver(isWicket=false) { swapBatsmen(true); if(isWicket){openBatsmanModal('p2','bowler','Select New Batsman');}else{openBowlerModal();} }
+function endOver(isWicket=false) {
+  // Law 18.11 (2022): New batter always takes strike regardless of whether they crossed.
+  // Exception: end of over, the existing non-striker becomes striker for the next over.
+  if (!isWicket) swapBatsmen(true);
+
+  if (isWicket) {
+    // If wicket on last ball of over, we need a new batsman for p1 (who will be non-striker next over)
+    openBatsmanModal('p1', 'bowler', 'Select New Batsman');
+  } else {
+    openBowlerModal();
+  }
+}
 function swapBatsmen(silent) { let t=window.match.p1;window.match.p1=window.match.p2;window.match.p2=t; if(!silent)renderLive(); }
 function openBatsmanModal(slot='p1',nextAction=null,title='New Batsman') { currentBatsmanSlot=slot;nextActionAfterBatsman=nextAction; document.getElementById('modal-batsman-title').textContent=title; const batTeam=window.teams.find(t=>t.id===window.match.batTeamId); const sel=document.getElementById('modal-player-select'); sel.innerHTML='<option value="">-- Squad --</option>'; if(batTeam)batTeam.players.forEach(p=>{if(!window.match.usedPlayers.includes(p.name))sel.add(new Option(p.name,p.name));}); document.getElementById('modal-custom-name').value=''; document.getElementById('modal-batsman').classList.add('open'); }
 function confirmNewBatsman() { const name=document.getElementById('modal-player-select').value||document.getElementById('modal-custom-name').value.trim()||'New Batsman'; window.match[currentBatsmanSlot]={name,runs:0,balls:0}; if(!window.match.usedPlayers.includes(name))window.match.usedPlayers.push(name); if(!window.match.batsmanStats[name])window.match.batsmanStats[name]={runs:0,balls:0,fours:0,sixes:0,out:false}; window.match._needNewBatsman=false; closeModal('modal-batsman'); if(nextActionAfterBatsman==='p2'){openBatsmanModal('p2','bowler','Select Non-Striker');}else if(nextActionAfterBatsman==='bowler'){openBowlerModal();}else{renderLive();} }

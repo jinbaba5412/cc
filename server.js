@@ -8,6 +8,7 @@ const crypto  = require('crypto');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
+const API_KEY = process.env.API_KEY || 'criccast-secret-123'; // Default for offline use, should be set via ENV in production
 
 const ROOT         = __dirname;
 const DATA_DIR     = path.join(ROOT, 'criccast_data');
@@ -119,13 +120,28 @@ function noCache(res) {
   res.set('Expires', '0');
 }
 
+// Basic Security Middleware
 app.use((req, res, next) => {
-  res.set('Access-Control-Allow-Origin',  '*');
-  res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.set({
+    'Access-Control-Allow-Origin': '*', // Still allow all for scoreboards, but reconsider for production
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'X-XSS-Protection': '1; mode=block'
+  });
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });
+
+// Authentication Middleware
+function requireApiKey(req, res, next) {
+  const providedKey = req.headers['x-api-key'] || req.query.api_key;
+  if (providedKey === API_KEY) {
+    return next();
+  }
+  res.status(401).json({ error: 'Unauthorized: Invalid or missing API Key' });
+}
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
@@ -134,7 +150,24 @@ const storage = multer.diskStorage({
     cb(null, 'img_' + crypto.randomBytes(8).toString('hex') + ext);
   },
 });
-const upload  = multer({ storage, limits: { fileSize: 8 * 1024 * 1024 } });
+
+const fileFilter = (req, file, cb) => {
+  const allowedTypes = /jpeg|jpg|png|gif|webp/;
+  const ext = path.extname(file.originalname).toLowerCase();
+  const mimetype = allowedTypes.test(file.mimetype);
+  const extension = allowedTypes.test(ext);
+
+  if (mimetype && extension) {
+    return cb(null, true);
+  }
+  cb(new Error('Only images (jpg, png, gif, webp) are allowed!'));
+};
+
+const upload  = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: 8 * 1024 * 1024 }
+});
 const rawBody = express.raw({ type: '*/*', limit: '20mb' });
 
 /* ── State POST handler (shared by /api/state and legacy routes) ────── */
@@ -182,7 +215,7 @@ app.get('/api/state', (req, res) => {
   res.send(JSON.stringify(_mem));
 });
 
-app.post('/api/state', rawBody, handleStatePost);
+app.post('/api/state', requireApiKey, rawBody, handleStatePost);
 
 /* ── SSE stream ───────────────────────────────────────────────────────── */
 
@@ -231,7 +264,7 @@ app.get('/api/events', (req, res) => {
    scoreboards animate immediately without re-rendering the full state.
 ──────────────────────────────────────────────────────────────────────── */
 
-app.post('/api/broadcast', rawBody, (req, res) => {
+app.post('/api/broadcast', requireApiKey, rawBody, (req, res) => {
   noCache(res);
   const bodyStr = Buffer.isBuffer(req.body)
     ? req.body.toString('utf8')
@@ -272,7 +305,7 @@ app.get('/api/records', (req, res) => {
   res.json(loadRecords());
 });
 
-app.post('/api/records', (req, res) => {
+app.post('/api/records', requireApiKey, (req, res) => {
   noCache(res);
   let body = '';
   req.on('data', d => body += d);
@@ -288,7 +321,7 @@ app.post('/api/records', (req, res) => {
   });
 });
 
-app.delete('/api/records/:id', (req, res) => {
+app.delete('/api/records/:id', requireApiKey, (req, res) => {
   noCache(res);
   const records = loadRecords().filter(r => r.id !== req.params.id);
   saveRecords(records);
@@ -297,7 +330,7 @@ app.delete('/api/records/:id', (req, res) => {
 
 /* ── Upload ───────────────────────────────────────────────────────────── */
 
-app.post('/api/upload', (req, res) => {
+app.post('/api/upload', requireApiKey, (req, res) => {
   upload.single('photo')(req, res, (err) => {
     noCache(res);
     if (err)       return res.status(400).json({ error: err.message });
@@ -322,7 +355,7 @@ app.get('/update.php', (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.send(JSON.stringify(_mem));
 });
-app.post('/update.php', rawBody, handleStatePost);
+app.post('/update.php', requireApiKey, rawBody, handleStatePost);
 
 app.get('/score.json', (req, res) => {
   noCache(res);
@@ -337,7 +370,7 @@ app.get('/sync.php', (req, res) => {
   if (a === 'state') return res.json({ match: _mem.match || {}, teams: _mem.teams || [], ts: _mem.ts });
   res.status(400).json({ error: 'unknown action' });
 });
-app.post('/sync.php', (req, res) => {
+app.post('/sync.php', requireApiKey, (req, res) => {
   if ((req.query.action || '') === 'upload') {
     upload.single('photo')(req, res, (err) => {
       noCache(res);
@@ -352,12 +385,31 @@ app.post('/sync.php', (req, res) => {
 
 /* ── Static files ─────────────────────────────────────────────────────── */
 
-app.use('/criccast_uploads', express.static(UPLOAD_DIR, { maxAge: 0 }));
+// Secure static file serving: Only allow specific extensions to prevent source leaks
+const ALLOWED_STATIC_EXTS = ['.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.woff', '.woff2', '.ttf'];
+
+app.use('/criccast_uploads', express.static(UPLOAD_DIR, { maxAge: '1d' }));
 app.use('/vendor', express.static(path.join(ROOT, 'vendor'), { maxAge: '7d' }));
-app.use(express.static(ROOT, { extensions: ['html'], index: 'index.html', maxAge: 0 }));
+
 app.get('*', (req, res) => {
-  const html = path.join(ROOT, req.path + '.html');
-  if (fs.existsSync(html)) return res.sendFile(html);
+  const reqPath = req.path === '/' ? '/index.html' : req.path;
+  const ext = path.extname(reqPath).toLowerCase();
+
+  // 1. Try exact file if allowed extension
+  if (ext && ALLOWED_STATIC_EXTS.includes(ext)) {
+    const fullPath = path.join(ROOT, reqPath);
+    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+      return res.sendFile(fullPath);
+    }
+  }
+
+  // 2. Try adding .html if no extension
+  if (!ext) {
+    const htmlPath = path.join(ROOT, reqPath + '.html');
+    if (fs.existsSync(htmlPath)) return res.sendFile(htmlPath);
+  }
+
+  // 3. Fallback to index.html for SPA-like behavior or unknown routes
   res.sendFile(path.join(ROOT, 'index.html'));
 });
 
